@@ -10,7 +10,13 @@ and show what that is worth against each location keeping its own buffer.
 > ```python
 > import inventory_optimization as iopt
 > q = iopt.demand.read_contract(stores=("CA_1", "CA"))  # quantiles from the forecasting engine
+> dist, _ = iopt.demand.fit_quantiles(q)                # normal, gamma or negative binomial per row
+> S = iopt.policy.order_up_to_for_fill(dist, dist.mean * 0.7, 0.95)  # (R, S) level for 95% fill
 > ```
+>
+> M2 result ([calibration](docs/calibration.md)): policies built from the engine's quantiles hit a 98% fill target
+> within 0.3 points on CA_1. At 90% and 95% they over-deliver by up to 4.5 points, because the textbook fill formula
+> assumes backorders and the store loses sales.
 
 ## 1. Business problem
 

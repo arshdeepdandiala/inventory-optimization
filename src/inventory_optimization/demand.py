@@ -8,15 +8,18 @@ This module reads that file and checks it, so every later module can trust its i
 Store ``CA`` is the sum of the four California stores and stands in for the DC.
 
 Book: Vandeput, *Inventory Optimization: Models and Simulations* (IOMS) ch. 4.3 and 9.
-Distribution fitting and τ-scaling are added in milestone M2.
+It also fits a demand distribution to each row (normal, gamma or negative binomial) and
+scales it to other horizons.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 CONTRACT_URL = (
     "https://raw.githubusercontent.com/arshdeepdandiala/demand-forecast-replenishment/"
@@ -91,3 +94,160 @@ def horizon_days(df: pd.DataFrame) -> int:
 def quantile_matrix(df: pd.DataFrame) -> np.ndarray:
     """Quantiles as an array shaped (rows, levels), levels from ``quantile_levels()``."""
     return df[list(QUANTILE_COLUMNS)].to_numpy(dtype=float)
+
+
+# --------------------------------------------------------------------------- distributions
+
+FAMILIES = ("normal", "gamma", "negbin")
+_CV2_GRID = np.geomspace(0.01, 25.0, 64)  # candidate squared coefficients of variation
+
+
+@dataclass(frozen=True)
+class DemandDist:
+    """Demand over one horizon for many rows, each with its own family, mean and variance.
+
+    ``family`` is one of ``FAMILIES`` per row. ``negbin`` with variance <= mean is treated as
+    Poisson. Rows with mean <= 0 are a point mass at zero. Arrays broadcast against each other.
+    """
+
+    family: np.ndarray  # (n,) of str
+    mean: np.ndarray  # (n,)
+    var: np.ndarray  # (n,)
+
+    @classmethod
+    def of(cls, family: str | np.ndarray, mean, var) -> DemandDist:
+        mean = np.atleast_1d(np.asarray(mean, dtype=float))
+        var = np.broadcast_to(np.asarray(var, dtype=float), mean.shape).copy()
+        fam = np.broadcast_to(np.asarray(family, dtype=object), mean.shape).copy()
+        unknown = set(fam) - set(FAMILIES)
+        if unknown:
+            raise ValueError(f"unknown families: {sorted(unknown)}")
+        return cls(fam, mean, np.maximum(var, 0.0))
+
+    def __len__(self) -> int:
+        return len(self.mean)
+
+    @property
+    def std(self) -> np.ndarray:
+        return np.sqrt(self.var)
+
+    def scaled(self, days: float, horizon: float) -> DemandDist:
+        """Demand over ``days`` instead of ``horizon`` days: mean and variance scale with time
+        (independent days, IOMS ch. 4.3)."""
+        f = days / horizon
+        return DemandDist(self.family, self.mean * f, self.var * f)
+
+    def ppf(self, p) -> np.ndarray:
+        """Quantile at probability ``p`` (scalar or one per row)."""
+        p = np.broadcast_to(np.asarray(p, dtype=float), self.mean.shape)
+        return self._apply(lambda d, m: d.ppf(p[m]), zero=0.0)
+
+    def cdf(self, x) -> np.ndarray:
+        x = np.broadcast_to(np.asarray(x, dtype=float), self.mean.shape)
+        return self._apply(lambda d, m: d.cdf(x[m]), zero=lambda m: (x[m] >= 0).astype(float))
+
+    def expected_shortage(self, s) -> np.ndarray:
+        """E[(D - s)^+]: expected units of demand above ``s`` (the loss function, IOMS ch. 7)."""
+        s = np.broadcast_to(np.asarray(s, dtype=float), self.mean.shape)
+        out = np.empty(self.mean.shape)
+        zero = self.mean <= 0
+        out[zero] = np.maximum(-s[zero], 0.0)
+        for fam in FAMILIES:
+            m = (self.family == fam) & ~zero
+            if m.any():
+                out[m] = _SHORTAGE[fam](self.mean[m], self.var[m], s[m])
+        return np.maximum(out, 0.0)
+
+    def _apply(self, fn, zero) -> np.ndarray:
+        out = np.empty(self.mean.shape)
+        is_zero = self.mean <= 0
+        out[is_zero] = zero(is_zero) if callable(zero) else zero
+        for fam in FAMILIES:
+            m = (self.family == fam) & ~is_zero
+            if m.any():
+                for sub, frozen in _frozen(fam, self.mean[m], self.var[m]):
+                    idx = np.flatnonzero(m)[sub]
+                    mask = np.zeros(self.mean.shape, bool)
+                    mask[idx] = True
+                    out[idx] = fn(frozen, mask)
+        return out
+
+
+def _frozen(family: str, mean: np.ndarray, var: np.ndarray):
+    """scipy frozen distributions, split into sub-masks where one family has two forms."""
+    if family == "normal":
+        yield slice(None), stats.norm(mean, np.sqrt(var))
+    elif family == "gamma":
+        v = np.maximum(var, 1e-12)
+        yield slice(None), stats.gamma(mean**2 / v, scale=v / mean)
+    else:
+        over = var > mean * (1 + 1e-9)
+        if (~over).any():
+            yield ~over, stats.poisson(mean[~over])
+        if over.any():
+            mo, vo = mean[over], var[over]
+            yield over, stats.nbinom(mo**2 / (vo - mo), mo / vo)
+
+
+def _shortage_normal(mean, var, s):
+    sd = np.sqrt(np.maximum(var, 1e-12))
+    z = (s - mean) / sd
+    return sd * (stats.norm.pdf(z) - z * stats.norm.sf(z))
+
+
+def _shortage_gamma(mean, var, s):
+    v = np.maximum(var, 1e-12)
+    k, theta = mean**2 / v, v / mean
+    s_pos = np.maximum(s, 0.0)
+    tail = mean * stats.gamma.sf(s_pos, k + 1, scale=theta) - s_pos * stats.gamma.sf(
+        s_pos, k, scale=theta
+    )
+    return np.where(s < 0, mean - s, tail)
+
+
+def _shortage_discrete(mean, var, s):
+    """E[(D-s)^+] = mean - s + E[(s-D)^+], with E[(s-D)^+] = sum_{x <= s} (s - x) p(x)."""
+    out = np.empty(mean.shape)
+    for sub, frozen in _frozen("negbin", mean, var):
+        idx = np.arange(len(mean))[sub]
+        top = int(np.floor(s[idx].max(initial=-1.0)))
+        below = np.zeros(len(idx))
+        if top >= 0:
+            x = np.arange(top + 1)[:, None]
+            below = (frozen.pmf(x) * np.maximum(s[idx] - x, 0.0)).sum(axis=0)
+        out[idx] = mean[idx] - s[idx] + below
+    return out
+
+
+_SHORTAGE = {"normal": _shortage_normal, "gamma": _shortage_gamma, "negbin": _shortage_discrete}
+
+
+def fit_quantiles(
+    df: pd.DataFrame, families: tuple[str, ...] = FAMILIES
+) -> tuple[DemandDist, pd.DataFrame]:
+    """Fit each contract row with every family in ``families`` and keep the best.
+
+    The mean is the contract's point forecast. The variance is picked from a grid of
+    coefficients of variation to minimise the squared gap to q50 … q99, scaled by the mean.
+    Returns the chosen distributions and a frame of the scaled error per family
+    (IOMS ch. 9: pick the family by fit, not by habit).
+    """
+    mean = df["mean"].to_numpy(dtype=float)
+    q = quantile_matrix(df)
+    levels = quantile_levels()
+    scale = np.maximum(mean, 0.5)
+    best_var = {}
+    errors = {}
+    for fam in families:
+        err = np.empty((len(mean), len(_CV2_GRID)))
+        for j, cv2 in enumerate(_CV2_GRID):
+            dist = DemandDist.of(fam, mean, cv2 * mean**2)
+            fitted = np.column_stack([dist.ppf(u) for u in levels])
+            err[:, j] = (((fitted - q) / scale[:, None]) ** 2).mean(axis=1)
+        j_best = err.argmin(axis=1)
+        best_var[fam] = _CV2_GRID[j_best] * mean**2
+        errors[fam] = np.sqrt(err[np.arange(len(mean)), j_best])
+    err_frame = pd.DataFrame(errors, index=df.index)
+    choice = err_frame.idxmin(axis=1).to_numpy()
+    var = np.select([choice == f for f in families], [best_var[f] for f in families])
+    return DemandDist.of(choice, mean, var), err_frame

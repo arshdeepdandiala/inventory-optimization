@@ -112,3 +112,44 @@ def inventory_value(
     dc = float((unit_cost[:, None] * result.dc_on_hand[:, warmup:]).mean(axis=1).sum())
     st = float((unit_cost[:, None, None] * result.store_on_hand[:, :, warmup:]).mean(axis=2).sum())
     return dc, st
+
+
+@dataclass(frozen=True)
+class SiteResult:
+    sold: np.ndarray  # (n_items, n_days)
+    lost: np.ndarray  # (n_items, n_days)
+    on_hand: np.ndarray  # (n_items, n_days) end of day
+
+    def fill_rate(self, rows=slice(None), start: int = 0) -> float:
+        sold = self.sold[rows, start:].sum()
+        demand = sold + self.lost[rows, start:].sum()
+        return float(sold / demand) if demand > 0 else 1.0
+
+
+def simulate_periodic(demand: np.ndarray, levels: np.ndarray, review: int, lead: int) -> SiteResult:
+    """One site, periodic review (R, S), lost sales, all items at once (IOMS ch. 5.3).
+
+    ``demand`` is (n_items, n_days), NaN counts as 0. ``levels`` is (n_items, n_reviews):
+    at the end of day ``k * review`` the site orders up to ``levels[:, k]``, and the order is
+    on the shelf at the start of day ``k * review + lead + 1``. So S covers the R + L days
+    after the review, as in the forecasting engine's contract. The shelf starts at the first
+    level with nothing on order; measure fill after a warm-up.
+    """
+    d = np.nan_to_num(np.asarray(demand, dtype=float))
+    n_items, n_days = d.shape
+    on_hand = np.asarray(levels[:, 0], dtype=float).copy()
+    arriving = np.zeros((n_items, n_days + lead + 2))
+    sold = np.zeros((n_items, n_days))
+    lost = np.zeros((n_items, n_days))
+    hist = np.zeros((n_items, n_days))
+    for t in range(n_days):
+        on_hand += arriving[:, t]
+        sold[:, t] = np.minimum(on_hand, d[:, t])
+        lost[:, t] = d[:, t] - sold[:, t]
+        on_hand -= sold[:, t]
+        k, rem = divmod(t, review)
+        if rem == 0 and k < levels.shape[1]:
+            on_order = arriving[:, t + 1 :].sum(axis=1)
+            arriving[:, t + lead + 1] += np.maximum(levels[:, k] - on_hand - on_order, 0.0)
+        hist[:, t] = on_hand
+    return SiteResult(sold, lost, hist)
