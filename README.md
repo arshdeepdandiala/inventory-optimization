@@ -21,6 +21,10 @@ and show what that is worth against each location keeping its own buffer.
 > M3 result ([network](docs/meio-v2.md)): with the engine's quantiles and a separate DC service level, the network
 > holds 14–15% less inventory than v1 at 95–96% fill, but the holding cost is 2–5% higher, because the buffer moves
 > into the stores.
+>
+> M4 result ([simulation optimisation](docs/simopt.md)): tuning each item's safety stock by replaying 26 weeks of sales
+> brings fill within about a point of the 90/95/98% targets on unseen weeks. It costs about 5% more stock at equal
+> fill, so its value is calibration, not cost.
 
 ## 1. Business problem
 
