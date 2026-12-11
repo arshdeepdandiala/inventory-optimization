@@ -25,6 +25,8 @@ and show what that is worth against each location keeping its own buffer.
 > M4 result ([simulation optimisation](docs/simopt.md)): tuning each item's safety stock by replaying 26 weeks of sales
 > brings fill within about a point of the 90/95/98% targets on unseen weeks. It costs about 5% more stock at equal
 > fill, so its value is calibration, not cost.
+>
+> Scorecard against the plan, with sensitivity: [v2 results](docs/v2-results.md).
 
 ## 1. Business problem
 

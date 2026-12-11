@@ -344,7 +344,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--contract", default=CONTRACT_URL, help="path or URL of quantiles.csv.gz")
     parser.add_argument("--network", type=Path, default=PROCESSED_PATH)
+    parser.add_argument(
+        "--sensitivity", action="store_true", help="run only the cost and lead-time sensitivity"
+    )
     args = parser.parse_args()
+    if args.sensitivity:
+        table = sensitivity(read_contract(args.contract), args.network)
+        RESULTS_DIR.mkdir(exist_ok=True)
+        table.to_csv(RESULTS_DIR / "meio_v2_sensitivity.csv", index=False, float_format="%.4f")
+        with pd.option_context("display.width", 200):
+            print(table.round(3).to_string(index=False))
+        return
     net = read_network(args.network)
     views = {"sales": net.demand, "short stock-outs filled": short_stockouts_filled(net)}
     results, v1 = run(read_contract(args.contract), network=args.network, views=views)
@@ -356,6 +366,66 @@ def main() -> None:
     table.to_csv(RESULTS_DIR / "meio_v2_summary.csv", index=False, float_format="%.4f")
     with pd.option_context("display.width", 160):
         print(table.round(4).to_string(index=False))
+
+
+SENSITIVITY = (
+    ("base", {}),
+    ("store holding = DC", {"store_multiplier": 1.0}),
+    ("store holding = 2x DC", {"store_multiplier": 2.0}),
+    ("DC lead 3 days", {"dc_lead": 3}),
+    ("DC lead 14 days", {"dc_lead": 14}),
+    ("store lead 1 day", {"store_lead": 1}),
+    ("store lead 4 days", {"store_lead": 4}),
+)
+SENSITIVITY_CSLS = (0.99, 0.999)
+SENSITIVITY_TARGETS = (0.80, 0.85, 0.90, 0.95)
+COMPARE_FILL = 0.95
+
+
+def sensitivity(contract: pd.DataFrame, network: Path = PROCESSED_PATH) -> pd.DataFrame:
+    """v2 frontier vs v1 at 95% fill, recorded sales, as costs and lead times change.
+
+    Normal demand, DC level in ``SENSITIVITY_CSLS``, store target in ``SENSITIVITY_TARGETS``.
+    """
+    net = read_network(network)
+    origins = pd.DatetimeIndex(sorted(contract["origin"].unique()))
+    h = horizon_days(contract)
+    dists = grid_dists(contract, net.items, origins, ("normal",))
+    stores = list(net.stores)
+    store_d = [dists[("normal", s)] for s in stores]
+    dc = rescaled_mean(dists[("normal", DC_STORE)], sum(x.mean for x in store_d))
+    rows = []
+    for name, kwargs in SENSITIVITY:
+        lab = Lab(net, **kwargs)
+        n_items, n_origins, n_days = len(net.items), len(origins), lab.demand.shape[2]
+        h_dc = np.repeat(lab.h_dc, n_origins)
+        h_store = np.repeat(lab.h_store, n_origins)[:, None].repeat(len(stores), axis=1)
+        rule = lab.baseline()
+        v1 = pd.DataFrame([lab.gsm(z) for z in Z_GRID])
+        v2 = []
+        for csl in SENSITIVITY_CSLS:
+            for fill in SENSITIVITY_TARGETS:
+                weekly, _ = solve_gsm_dist(
+                    store_d, dc, h, h_dc, h_store, lab.dc_lead, lab.store_lead, fill, csl
+                )
+                v2.append(lab.run(daily_policy(weekly, n_items, n_origins, n_days), "v2", fill))
+        v2 = pd.DataFrame(v2)
+        row = {
+            "scenario": name,
+            "rule_fill": rule["fill_rate"],
+            "rule_inventory": rule["total_inventory"],
+            "rule_holding": rule["holding_cost"],
+        }
+        for measure in ("total_inventory", "holding_cost"):
+            front = frontier(v2.assign(total_inventory=v2[measure]))
+            ok = front["fill_rate"].min() <= COMPARE_FILL <= front["fill_rate"].max()
+            ok_v1 = v1["fill_rate"].min() <= COMPARE_FILL <= v1["fill_rate"].max()
+            new = inventory_at_fill(front, COMPARE_FILL, measure) if ok else np.nan
+            old = inventory_at_fill(v1, COMPARE_FILL, measure) if ok_v1 else np.nan
+            row[f"v1_{measure}"], row[f"v2_{measure}"] = old, new
+            row[f"v2_vs_v1_{measure}"] = new / old - 1
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 if __name__ == "__main__":
