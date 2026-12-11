@@ -1,0 +1,4 @@
+policy,dc_inventory,store_inventory,total_inventory,holding_cost,fill_rate,inventory_saving,holding_cost_saving
+"Days of cover (DC 7, stores 3)",95694.9521,40464.7624,136159.7145,28793.2845,0.9189,0.0,0.0
+All safety stock at stores,0.0,81120.8791,81120.8791,22402.6976,0.9189,0.4042,0.2219
+Guaranteed-service model,43769.9155,37670.4918,81440.4073,18461.7093,0.9189,0.4019,0.3588
