@@ -1,0 +1,13 @@
+view,measure,fill,v1,v2,v2_vs_v1
+sales,total_inventory,0.9500,102477.8145,87716.3029,-0.1440
+sales,total_inventory,0.9550,108248.0962,92898.4566,-0.1418
+sales,total_inventory,0.9600,114018.3779,98518.0598,-0.1359
+sales,holding_cost,0.9500,23352.4115,24628.1712,0.0546
+sales,holding_cost,0.9550,24685.5856,25997.7082,0.0532
+sales,holding_cost,0.9600,26018.7598,27029.5559,0.0388
+short stock-outs filled,total_inventory,0.9500,92447.4803,78426.5703,-0.1517
+short stock-outs filled,total_inventory,0.9550,98136.9003,83457.1606,-0.1496
+short stock-outs filled,total_inventory,0.9600,104063.5752,88804.6745,-0.1466
+short stock-outs filled,holding_cost,0.9500,21259.1258,21923.8487,0.0313
+short stock-outs filled,holding_cost,0.9550,22575.9932,23449.2064,0.0387
+short stock-outs filled,holding_cost,0.9600,23947.2013,24368.5359,0.0176

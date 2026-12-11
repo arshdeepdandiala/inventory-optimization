@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import optimize, stats
 
 CONTRACT_URL = (
     "https://raw.githubusercontent.com/arshdeepdandiala/demand-forecast-replenishment/"
@@ -131,11 +131,17 @@ class DemandDist:
     def std(self) -> np.ndarray:
         return np.sqrt(self.var)
 
-    def scaled(self, days: float, horizon: float) -> DemandDist:
-        """Demand over ``days`` instead of ``horizon`` days: mean and variance scale with time
-        (independent days, IOMS ch. 4.3)."""
+    def scaled(self, days: float, horizon: float, level_share: float = 0.0) -> DemandDist:
+        """Demand over ``days`` instead of ``horizon`` days.
+
+        The mean scales with time. The variance has two parts (``horizon_level_share``):
+        day-to-day noise that grows with time (independent days, IOMS ch. 4.3), and a share
+        ``level_share`` that comes from a wrong level and grows with time squared. With the
+        default 0 it is the textbook rule, variance proportional to time.
+        """
         f = days / horizon
-        return DemandDist(self.family, self.mean * f, self.var * f)
+        g = level_share * f**2 + (1 - level_share) * f
+        return DemandDist(self.family, self.mean * f, self.var * g)
 
     def ppf(self, p) -> np.ndarray:
         """Quantile at probability ``p`` (scalar or one per row)."""
@@ -145,6 +151,19 @@ class DemandDist:
     def cdf(self, x) -> np.ndarray:
         x = np.broadcast_to(np.asarray(x, dtype=float), self.mean.shape)
         return self._apply(lambda d, m: d.cdf(x[m]), zero=lambda m: (x[m] >= 0).astype(float))
+
+    def cdf_table(self, top: int) -> np.ndarray:
+        """P(D <= j) for j = 0..top-1, shape (rows, top), one vectorised call per family."""
+        j = np.arange(top, dtype=float)[None, :]
+        out = np.ones((len(self.mean), top))
+        for fam in FAMILIES:
+            m = (self.family == fam) & (self.mean > 0)
+            if m.any():
+                for sub, frozen in _frozen(fam, self.mean[m], self.var[m]):
+                    idx = np.flatnonzero(m)[sub]
+                    args, kwds = _column(frozen.args), _column(frozen.kwds)
+                    out[idx] = frozen.dist.cdf(j, *args, **kwds)
+        return out
 
     def expected_shortage(self, s) -> np.ndarray:
         """E[(D - s)^+]: expected units of demand above ``s`` (the loss function, IOMS ch. 7)."""
@@ -187,6 +206,13 @@ def _frozen(family: str, mean: np.ndarray, var: np.ndarray):
         if over.any():
             mo, vo = mean[over], var[over]
             yield over, stats.nbinom(mo**2 / (vo - mo), mo / vo)
+
+
+def _column(params):
+    """A frozen distribution's 1-D parameters as column vectors, for broadcasting."""
+    if isinstance(params, dict):
+        return {k: np.asarray(v)[:, None] for k, v in params.items()}
+    return tuple(np.asarray(a)[:, None] for a in params)
 
 
 def _shortage_normal(mean, var, s):
@@ -251,3 +277,64 @@ def fit_quantiles(
     choice = err_frame.idxmin(axis=1).to_numpy()
     var = np.select([choice == f for f in families], [best_var[f] for f in families])
     return DemandDist.of(choice, mean, var), err_frame
+
+
+def with_lead_time_variability(daily: DemandDist, days: float, lead_std: float) -> DemandDist:
+    """Demand over a risk period of ``days`` whose lead-time part varies with std ``lead_std``.
+
+    Random sum of daily demands: Var = days * var_d + mean_d^2 * lead_std^2 (IOMS ch. 6).
+    The family stays the same; only the variance grows.
+    """
+    mean = daily.mean * days
+    var = daily.var * days + daily.mean**2 * lead_std**2
+    return DemandDist(daily.family, mean, var)
+
+
+def rescaled_mean(dist: DemandDist, mean) -> DemandDist:
+    """Same family and coefficient of variation, new mean."""
+    mean = np.asarray(mean, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cv2 = np.where(dist.mean > 0, dist.var / dist.mean**2, 0.0)
+    return DemandDist(dist.family, mean, cv2 * mean**2)
+
+
+def horizon_level_share(
+    history: np.ndarray, horizon: int = 10, window: int = 28, step: int = 7
+) -> float:
+    """Share of ``horizon``-day forecast-error variance that comes from a persistent level error.
+
+    ``history`` is daily demand shaped (items, days) with no missing values. At every
+    ``step``-th day a trailing ``window``-day mean forecasts the next 1..``horizon`` days.
+    Total squared error over tau days is fitted as a tau^2 + b tau (a level error that
+    persists, plus independent daily noise), with a, b >= 0. The share is a H^2 / (a H^2 + b H).
+    """
+    taus = np.arange(1, horizon + 1, dtype=float)
+    sse = np.zeros(len(taus))
+    for o in range(window, history.shape[1] - horizon, step):
+        rate = history[:, o - window : o].mean(axis=1, keepdims=True)
+        actual = np.cumsum(history[:, o : o + horizon], axis=1)
+        sse += ((actual - rate * taus) ** 2).sum(axis=0)
+    (a, b), _ = optimize.nnls(np.column_stack([taus**2, taus]), sse)
+    level, noise = a * horizon**2, b * horizon
+    return float(level / (level + noise)) if level + noise > 0 else 0.0
+
+
+def bias_factors(windows: pd.DataFrame, lookback_days: int = 56) -> pd.Series:
+    """Causal level correction per (store, origin): sales / forecast over recent windows.
+
+    ``windows`` has ``store_id``, ``origin``, ``horizon_days``, ``mean`` and ``actual`` (the
+    realised sum over the window). At each origin, only windows that have fully ended count:
+    origin' + horizon <= origin, and origin' >= origin - ``lookback_days``. Origins with no
+    finished window get 1.0.
+    """
+    h = pd.to_timedelta(windows["horizon_days"].iloc[0], unit="D")
+    look = pd.to_timedelta(lookback_days, unit="D")
+    totals = windows.groupby(["store_id", "origin"])[["mean", "actual"]].sum()
+    out = {}
+    for store, g in totals.groupby(level="store_id"):
+        g = g.droplevel("store_id")
+        for origin in g.index:
+            done = g[(g.index + h <= origin) & (g.index >= origin - look)]
+            fc = done["mean"].sum()
+            out[(store, origin)] = done["actual"].sum() / fc if fc > 0 else 1.0
+    return pd.Series(out, name="bias_factor").rename_axis(["store_id", "origin"])

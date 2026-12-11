@@ -23,24 +23,83 @@ def order_up_to_for_csl(risk: DemandDist, alpha) -> np.ndarray:
     return np.ceil(risk.ppf(alpha) - 1e-9)
 
 
-def order_up_to_for_fill(risk: DemandDist, cycle_mean, beta, iterations: int = 60) -> np.ndarray:
-    """Smallest whole S whose expected fill rate reaches ``beta`` (IOMS ch. 7).
+def order_up_to_for_fill(
+    risk: DemandDist, cycle_mean, beta, lead: DemandDist | None = None
+) -> np.ndarray:
+    """Smallest whole S >= 0 whose expected fill rate reaches ``beta`` (IOMS ch. 7).
 
-    ``risk`` is demand over R + L and ``cycle_mean`` the mean demand over R. The fill rate
-    rises with S, so a bisection between 0 and a far quantile finds the level, and the
-    result is rounded up.
+    ``risk`` is demand over R + L and ``cycle_mean`` the mean demand over R; ``lead`` is
+    passed on to ``service.fill_rate``. The fill rate rises with S, so a bisection over
+    whole units between 0 and a far quantile finds the level in about a dozen steps.
+    Count-valued rows (negative binomial / Poisson) are solved exactly from a cumulative table
+    instead, which is much faster than recomputing their loss sums at every step.
     """
     beta = np.broadcast_to(np.asarray(beta, dtype=float), risk.mean.shape)
-    lo = np.zeros(risk.mean.shape)
-    hi = np.maximum(risk.ppf(0.99999), risk.mean) + 1.0
-    for _ in range(iterations):
-        mid = (lo + hi) / 2
-        ok = fill_rate(risk, mid, cycle_mean) >= beta
-        hi = np.where(ok, mid, hi)
-        lo = np.where(ok, lo, mid)
-    s = np.ceil(hi - 1e-9)
-    lower = np.maximum(s - 1, 0)  # the rounding can leave one spare unit
-    return np.where(fill_rate(risk, lower, cycle_mean) >= beta, lower, s)
+    cycle_mean = np.broadcast_to(np.asarray(cycle_mean, dtype=float), risk.mean.shape)
+    out = np.zeros(risk.mean.shape)
+    counts = (risk.family == "negbin") & (risk.mean > 0)
+    if counts.any():
+        out[counts] = _discrete_fill_level(
+            _rows(risk, counts),
+            cycle_mean[counts],
+            beta[counts],
+            None if lead is None else _rows(lead, counts),
+        )
+    rest = ~counts
+    if rest.any():
+        out[rest] = _bisect_fill_level(
+            _rows(risk, rest),
+            cycle_mean[rest],
+            beta[rest],
+            None if lead is None else _rows(lead, rest),
+        )
+    return out
+
+
+def _rows(d: DemandDist, rows) -> DemandDist:
+    """The rows of ``d`` picked by a boolean mask or a slice."""
+    return DemandDist(d.family[rows], d.mean[rows], d.var[rows])
+
+
+def _bisect_fill_level(risk, cycle_mean, beta, lead) -> np.ndarray:
+    def ok(s):
+        return fill_rate(risk, s, cycle_mean, lead) >= beta
+
+    hi = np.ceil(np.maximum(risk.ppf(0.99999), risk.mean)) + 1.0
+    hi = np.where(ok(hi), hi, hi * 4 + 10)  # heavy tails: widen once
+    lo = np.full(risk.mean.shape, -1.0)  # invariant: lo fails (or is -1), hi passes
+    while (hi - lo > 1).any():
+        mid = np.floor((lo + hi) / 2)
+        good = ok(np.maximum(mid, 0.0))
+        active = hi - lo > 1
+        hi = np.where(active & good, mid, hi)
+        lo = np.where(active & ~good, mid, lo)
+    return np.maximum(hi, 0.0)
+
+
+def _shortage_table(d: DemandDist, top: int) -> np.ndarray:
+    """E[(D - s)^+] for s = 0..top, rows x (top + 1): mean - s + sum_{j < s} F(j)."""
+    s = np.arange(top + 1)
+    cdf = d.cdf_table(top)
+    below = np.concatenate([np.zeros((len(d), 1)), np.cumsum(cdf, axis=1)], axis=1)
+    return d.mean[:, None] - s[None, :] + below
+
+
+def _discrete_fill_level(risk, cycle_mean, beta, lead, chunk: int = 2000) -> np.ndarray:
+    out = np.empty(len(risk))
+    for start in range(0, len(risk), chunk):
+        sl = slice(start, start + chunk)
+        r = _rows(risk, sl)
+        top = int(np.ceil(max(r.ppf(0.99999).max(), r.mean.max()))) + 2
+        short = _shortage_table(r, top)
+        if lead is not None:
+            short = short - _shortage_table(_rows(lead, sl), top)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            fill = 1.0 - short / cycle_mean[sl, None]
+        meets = (fill >= beta[sl, None]) | (cycle_mean[sl, None] <= 0)
+        first = meets.argmax(axis=1).astype(float)
+        out[sl] = np.where(meets.any(axis=1), first, top)
+    return out
 
 
 def reorder_point_for_fill(lead: DemandDist, order_qty, beta) -> np.ndarray:

@@ -17,6 +17,10 @@ and show what that is worth against each location keeping its own buffer.
 > M2 result ([calibration](docs/calibration.md)): policies built from the engine's quantiles hit a 98% fill target
 > within 0.3 points on CA_1. At 90% and 95% they over-deliver by up to 4.5 points, because the textbook fill formula
 > assumes backorders and the store loses sales.
+>
+> M3 result ([network](docs/meio-v2.md)): with the engine's quantiles and a separate DC service level, the network
+> holds 14–15% less inventory than v1 at 95–96% fill, but the holding cost is 2–5% higher, because the buffer moves
+> into the stores.
 
 ## 1. Business problem
 
