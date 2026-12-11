@@ -65,6 +65,10 @@ policy formula.
 A side check with the engine's demand views (short stock-outs filled, or all filled) moved fill by about
 0.3 points or less, so recorded sales are not what drives the gap.
 
+> **Update after M4** ([simopt](simopt.md)): tuning in-model, which corrects only the formula, removed 1.8 of the
+> 4.6 points at 90%. So the formula explains under half the gap on real demand, and forecast error explains the rest.
+> The in-model check above still holds for known demand.
+
 ## What this means for the plan
 
 - **Calibration target.** Met at 98%. Not met at 90% and 95%, and the reason is understood: a backorder formula
