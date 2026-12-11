@@ -1,11 +1,11 @@
 # inventory-optimization: plan for the inventory library (core repo 2)
 
 This repo becomes **inventory-optimization** (package `inventory_optimization`, imported as `iopt`), a small, tested Python library for single- and multi-echelon inventory
-policies. It replaces the v1 study code in `src/multi_echelon/`. The v1 study (GSM on one DC + four stores) becomes
+policies. It replaces the v1 study code (formerly `src/multi_echelon/`; the GSM is now `inventory_optimization.meio`). The v1 study (GSM on one DC + four stores) becomes
 the library's first worked example, so its results and its v1.0.0 release stay.
 
 The library reads demand only from the forecasting engine's contract,
-[`forecasts/quantiles.csv`](https://github.com/arshdeepdandiala/demand-forecast-replenishment/blob/main/forecasts/quantiles.csv).
+[`forecasts/quantiles.csv.gz`](https://github.com/arshdeepdandiala/demand-forecast-replenishment/blob/main/forecasts/quantiles.csv.gz).
 Later repos use it: risk-aware sourcing needs safety stock per supplier lead time, and the Streamlit capstone calls
 it for what-if questions.
 
@@ -34,7 +34,7 @@ historical mean and std instead of a forecast. v2 has to close that gap and show
 
 | Module | What it does | IOMS |
 | --- | --- | --- |
-| `iopt.demand` | Reads `quantiles.csv`. Fits a distribution per item: normal, gamma, negative binomial, or empirical from the quantiles. Picks the family by quantile fit. Scales risk-horizon demand to any τ days. | ch. 4.3, 9, 12 |
+| `iopt.demand` | Reads `quantiles.csv.gz`. Fits a distribution per item: normal, gamma, negative binomial, or empirical from the quantiles. Picks the family by quantile fit. Scales risk-horizon demand to any τ days. | ch. 4.3, 9, 12 |
 | `iopt.service` | Cycle service level, expected units short and fill rate for any of those distributions (normal loss function, and discrete loss sums for NB and empirical) | ch. 4.1, 7 |
 | `iopt.policy` | (R, S), (s, Q) and (R, s, S): order-up-to and reorder points for a target CSL or fill rate, or minimum cost (holding + shortage). Optional stochastic lead time | ch. 1, 5, 6, 8 |
 | `iopt.newsvendor` | Single-period critical ratio, for the perishable and seasonal cases | ch. 11 |
@@ -72,7 +72,7 @@ it if it doesn't.
 
 ## 4. Data
 
-- Forecasting engine, extended in M1: `quantiles.csv` for CA_1, CA_2, CA_3, CA_4 and the CA total, FOODS_3,
+- Forecasting engine, extended in M1: `quantiles.csv.gz` for CA_1, CA_2, CA_3, CA_4 and the CA total, FOODS_3,
   with the same 52 hold-out origins. The engine already takes the store as a parameter. M1 adds the total and
   runs it.
 - Actual demand for the simulation: the same M5 slice as v1.

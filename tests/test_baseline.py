@@ -1,6 +1,6 @@
 import pytest
 
-from multi_echelon.baseline import days_of_cover
+from inventory_optimization.baseline import days_of_cover
 
 
 def test_days_of_cover_levels(two_store_stats) -> None:

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from multi_echelon.data import DemandStats
-from multi_echelon.policy import Policy
+from inventory_optimization.data import DemandStats
+from inventory_optimization.policy import Policy
 
 Z_95 = 1.6449
 

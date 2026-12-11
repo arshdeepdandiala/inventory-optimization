@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from multi_echelon.policy import Policy
+from inventory_optimization.policy import Policy
 
 
 @dataclass(frozen=True)

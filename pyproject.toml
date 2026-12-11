@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "multi-echelon"
+name = "inventory-optimization"
 version = "1.0.0"
 description = "Multi-echelon safety stock placement (guaranteed-service model) for a DC and its stores, checked by simulation."
 readme = "README.md"
@@ -25,7 +25,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/multi_echelon"]
+packages = ["src/inventory_optimization"]
 
 [tool.ruff]
 line-length = 100

@@ -14,8 +14,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from multi_echelon.baseline import days_of_cover
-from multi_echelon.data import (
+from inventory_optimization.baseline import days_of_cover
+from inventory_optimization.data import (
     COST_SHARE,
     DC_HOLDING_RATE,
     PROCESSED_PATH,
@@ -25,9 +25,9 @@ from multi_echelon.data import (
     holding_costs,
     read_network,
 )
-from multi_echelon.model import policy_for, solve_gsm
-from multi_echelon.policy import Policy, stack_over_time
-from multi_echelon.simulate import inventory_value, simulate
+from inventory_optimization.meio import policy_for, solve_gsm
+from inventory_optimization.policy import Policy, stack_over_time
+from inventory_optimization.simulate import inventory_value, simulate
 
 RESULTS_DIR = Path("results")
 FIGURES_DIR = Path("docs/figures")
@@ -145,7 +145,7 @@ def sensitivity(net: Network, base_fill: float | None = None) -> pd.DataFrame:
 
 
 def main() -> None:
-    from multi_echelon.plots import plot_frontier, plot_split
+    from inventory_optimization.plots import plot_frontier, plot_split
 
     parser = argparse.ArgumentParser(description="Compare safety-stock placement policies.")
     parser.add_argument("--data", type=Path, default=PROCESSED_PATH)

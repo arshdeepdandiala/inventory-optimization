@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from multi_echelon.data import DemandStats
+from inventory_optimization.data import DemandStats
 
 
 @pytest.fixture
