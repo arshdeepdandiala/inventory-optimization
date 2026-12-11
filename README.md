@@ -5,6 +5,8 @@ and show what that is worth against each location keeping its own buffer.
 
 > **Result:** on a year of held-out Walmart data (one DC, four stores, 823 items), placing safety stock with a guaranteed-service model gives the same 91.9% store fill rate as today's days-of-cover rule with **40% less inventory** and **36% lower holding cost**.
 
+> **v2 in progress:** this repo is becoming **inventory-optimization**, the portfolio's inventory library. See the [plan](docs/v2-plan.md). v1 results below are unchanged.
+
 ## 1. Business problem
 
 A grocery chain runs one regional distribution centre (DC) that replenishes four stores. Today every location sizes its own buffer with a rule of thumb: the DC keeps a week of safety stock, and each store keeps a few days. Nobody asks whether the same protection could be bought more cheaply by holding it somewhere else. Stock at the DC is cheaper to hold and is shared by all four stores (risk pooling), but it is a few days further from the shelf.
