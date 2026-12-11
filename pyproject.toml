@@ -23,6 +23,12 @@ dev = [
     "ruff>=0.6",
     "pre-commit>=3.7",
 ]
+engine = [
+    "demand-replenishment @ git+https://github.com/arshdeepdandiala/demand-forecast-replenishment",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/inventory_optimization"]

@@ -1,0 +1,15 @@
+policy,z,fill_rate,dc_inventory,store_inventory,total_inventory,holding_cost,share_items_central,view
+Guaranteed-service model,1.0000,0.8350,32790.5939,23272.9175,56063.5115,12464.2137,0.9903,sales
+Guaranteed-service model,1.3000,0.8685,35694.9981,27582.9045,63277.9026,14189.2073,0.9903,sales
+Guaranteed-service model,1.6450,0.8987,39725.1606,32843.8906,72569.0512,16384.0958,0.9903,sales
+Guaranteed-service model,2.0000,0.9225,44489.3572,38529.0008,83018.3579,18831.2550,0.9903,sales
+Guaranteed-service model,2.3000,0.9379,48915.5580,43503.7466,92419.3046,21020.0086,0.9903,sales
+Guaranteed-service model,2.6000,0.9498,53640.8354,48606.1677,102247.0032,23299.0845,0.9903,sales
+Guaranteed-service model,3.0000,0.9616,60315.9712,55548.8969,115864.8681,26445.3755,0.9903,sales
+Guaranteed-service model,1.0000,0.8393,26425.0462,21180.6184,47605.6646,10714.4368,0.9903,short stock-outs filled
+Guaranteed-service model,1.3000,0.8718,29191.0845,25424.9244,54616.0090,12395.8172,0.9903,short stock-outs filled
+Guaranteed-service model,1.6450,0.9012,33080.9322,30641.0257,63721.9579,14552.4768,0.9903,short stock-outs filled
+Guaranteed-service model,2.0000,0.9243,37716.8524,36298.8013,74015.6538,16968.4703,0.9903,short stock-outs filled
+Guaranteed-service model,2.3000,0.9392,42046.0128,41260.3536,83306.3664,19135.7142,0.9903,short stock-outs filled
+Guaranteed-service model,2.6000,0.9507,46684.9002,46355.0597,93039.9599,21396.7543,0.9903,short stock-outs filled
+Guaranteed-service model,3.0000,0.9621,53261.4706,53291.3081,106552.7787,24523.1087,0.9903,short stock-outs filled
