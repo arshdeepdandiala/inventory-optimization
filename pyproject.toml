@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inventory-optimization"
-version = "1.0.0"
-description = "Multi-echelon safety stock placement (guaranteed-service model) for a DC and its stores, checked by simulation."
+version = "2.0.0"
+description = "Single- and multi-echelon inventory policies fed by forecast quantiles, checked by simulation."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Arshdeep Singh" }]
