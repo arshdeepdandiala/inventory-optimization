@@ -1,10 +1,10 @@
-# invopt: plan for the inventory library (core repo 2)
+# inventory-optimization: plan for the inventory library (core repo 2)
 
-This repo becomes **invopt**, a small, tested Python library for single- and multi-echelon inventory
+This repo becomes **inventory-optimization** (package `inventory_optimization`, imported as `iopt`), a small, tested Python library for single- and multi-echelon inventory
 policies. It replaces the v1 study code in `src/multi_echelon/`. The v1 study (GSM on one DC + four stores) becomes
 the library's first worked example, so its results and its v1.0.0 release stay.
 
-invopt reads demand only from the forecasting engine's contract,
+The library reads demand only from the forecasting engine's contract,
 [`forecasts/quantiles.csv`](https://github.com/arshdeepdandiala/demand-forecast-replenishment/blob/main/forecasts/quantiles.csv).
 Later repos use it: risk-aware sourcing needs safety stock per supplier lead time, and the Streamlit capstone calls
 it for what-if questions.
@@ -20,7 +20,7 @@ names the weak spot:
 > reach only 66%.
 
 So the formula promises 95% and the shelf delivers 90%. The cause is normal demand on slow, lumpy items, plus
-historical mean and std instead of a forecast. invopt v2 has to close that gap and show it in dollars.
+historical mean and std instead of a forecast. v2 has to close that gap and show it in dollars.
 
 **Two targets, measured on the same held-out year as v1:**
 
@@ -34,20 +34,20 @@ historical mean and std instead of a forecast. invopt v2 has to close that gap a
 
 | Module | What it does | IOMS |
 | --- | --- | --- |
-| `invopt.demand` | Reads `quantiles.csv`. Fits a distribution per item: normal, gamma, negative binomial, or empirical from the quantiles. Picks the family by quantile fit. Scales risk-horizon demand to any τ days. | ch. 4.3, 9, 12 |
-| `invopt.service` | Cycle service level, expected units short and fill rate for any of those distributions (normal loss function, and discrete loss sums for NB and empirical) | ch. 4.1, 7 |
-| `invopt.policy` | (R, S), (s, Q) and (R, s, S): order-up-to and reorder points for a target CSL or fill rate, or minimum cost (holding + shortage). Optional stochastic lead time | ch. 1, 5, 6, 8 |
-| `invopt.newsvendor` | Single-period critical ratio, for the perishable and seasonal cases | ch. 11 |
-| `invopt.meio` | Guaranteed-service model for serial and distribution networks. It takes the v1 code, generalised: the demand bound is a fitted τ-day quantile instead of $z\sigma\sqrt{\tau}$, and there are per-location service targets | ch. 10 |
-| `invopt.simulate` | One day-by-day simulator for a single site or a network: lost sales or backorders, DC rationing, review calendars. It takes the v1 simulator, generalised | ch. 5.3, 7.5, 10.5 |
-| `invopt.simopt` | Simulation optimisation: tune each item's S (or z) until simulated fill meets the target. This is the fallback when formulas are off | ch. 13 |
+| `iopt.demand` | Reads `quantiles.csv`. Fits a distribution per item: normal, gamma, negative binomial, or empirical from the quantiles. Picks the family by quantile fit. Scales risk-horizon demand to any τ days. | ch. 4.3, 9, 12 |
+| `iopt.service` | Cycle service level, expected units short and fill rate for any of those distributions (normal loss function, and discrete loss sums for NB and empirical) | ch. 4.1, 7 |
+| `iopt.policy` | (R, S), (s, Q) and (R, s, S): order-up-to and reorder points for a target CSL or fill rate, or minimum cost (holding + shortage). Optional stochastic lead time | ch. 1, 5, 6, 8 |
+| `iopt.newsvendor` | Single-period critical ratio, for the perishable and seasonal cases | ch. 11 |
+| `iopt.meio` | Guaranteed-service model for serial and distribution networks. It takes the v1 code, generalised: the demand bound is a fitted τ-day quantile instead of $z\sigma\sqrt{\tau}$, and there are per-location service targets | ch. 10 |
+| `iopt.simulate` | One day-by-day simulator for a single site or a network: lost sales or backorders, DC rationing, review calendars. It takes the v1 simulator, generalised | ch. 5.3, 7.5, 10.5 |
+| `iopt.simopt` | Simulation optimisation: tune each item's S (or z) until simulated fill meets the target. This is the fallback when formulas are off | ch. 13 |
 
 Every function is typed, documented and tested against a worked example from the book or a closed-form case.
 The public API is small enough for one page of the README.
 
 ## 3. Formulation changes vs v1
 
-**Demand bound.** v1 uses $SS_j = z\,\sigma_j\sqrt{\tau_j}$. invopt uses the fitted distribution of τ-day demand
+**Demand bound.** v1 uses $SS_j = z\,\sigma_j\sqrt{\tau_j}$. The library uses the fitted distribution of τ-day demand
 $D_j(\tau)$:
 
 $$B_j = F^{-1}_{D_j(\tau_j)}(\alpha_j), \qquad SS_j = B_j - \mathbb{E}[D_j(\tau_j)]$$
@@ -82,8 +82,8 @@ it if it doesn't.
 ## 5. Milestones (one PR each)
 
 1. **Engine for all stores.** In the forecasting repo: a store argument through every stage, the CA total
-   series, and quantiles for 5 series. In this repo: rename the package to `invopt`, move the v1 code under
-   `invopt.meio` / `invopt.simulate` with its tests still passing, and add the contract reader.
+   series, and quantiles for 5 series. In this repo: rename the package to `inventory_optimization`, move the v1 code under
+   `meio` / `simulate` with its tests still passing, and add the contract reader.
 2. **Single-site policies.** `demand`, `service`, `policy` and `newsvendor`, with book-example tests. Then the
    calibration check on CA_1: target vs simulated fill by sales-velocity band, normal vs fitted distributions.
 3. **MEIO generalised.** GSM with fitted demand bounds and fill-rate targets, stochastic lead time, and the network
@@ -107,8 +107,8 @@ Each can be a "next step" line.
 
 ## 7. Decisions for review
 
-1. **Repo name:** rename `multi-echelon-inventory` to `invopt` in GitHub settings (recommended: GitHub redirects
-   old links, and history, stars and the v1.0.0 release stay), or start a new repo. This plan assumes the rename.
+1. **Repo name (decided):** `multi-echelon-inventory` is renamed to `inventory-optimization` in GitHub settings.
+   GitHub redirects old links, and history and the v1.0.0 release stay.
 2. **Calibration target ±1 point** at 90/95/98% fill, judged on the recorded-sales view.
 3. **The DC series comes from the engine** (forecast of the CA total), not from summing store quantiles, which
    would need a correlation model.

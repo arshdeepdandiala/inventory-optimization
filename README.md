@@ -5,7 +5,7 @@ and show what that is worth against each location keeping its own buffer.
 
 > **Result:** on a year of held-out Walmart data (one DC, four stores, 823 items), placing safety stock with a guaranteed-service model gives the same 91.9% store fill rate as today's days-of-cover rule with **40% less inventory** and **36% lower holding cost**.
 
-> **v2 in progress:** this repo is becoming **invopt**, the portfolio's inventory library. See the [plan](docs/invopt-plan.md). v1 results below are unchanged.
+> **v2 in progress:** this repo is becoming **inventory-optimization**, the portfolio's inventory library. See the [plan](docs/v2-plan.md). v1 results below are unchanged.
 
 ## 1. Business problem
 
