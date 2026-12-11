@@ -1,11 +1,16 @@
-# multi-echelon-inventory
+# inventory-optimization
 
 Decide where to hold safety stock across a distribution centre (DC) and the stores it supplies,
 and show what that is worth against each location keeping its own buffer.
 
 > **Result:** on a year of held-out Walmart data (one DC, four stores, 823 items), placing safety stock with a guaranteed-service model gives the same 91.9% store fill rate as today's days-of-cover rule with **40% less inventory** and **36% lower holding cost**.
 
-> **v2 in progress:** this repo is becoming **inventory-optimization**, the portfolio's inventory library. See the [plan](docs/v2-plan.md). v1 results below are unchanged.
+> **v2 in progress:** this repo (formerly `multi-echelon-inventory`) is becoming **inventory-optimization**, the portfolio's inventory library. See the [plan](docs/v2-plan.md). v1 results below are unchanged; the v1 guaranteed-service code now lives in `inventory_optimization.meio`.
+>
+> ```python
+> import inventory_optimization as iopt
+> q = iopt.demand.read_contract(stores=("CA_1", "CA"))  # quantiles from the forecasting engine
+> ```
 
 ## 1. Business problem
 
@@ -136,12 +141,12 @@ At today's store fill rate of **91.9%**:
 ## 7. How to run
 
 ```bash
-git clone https://github.com/arshdeepdandiala/multi-echelon-inventory
-cd multi-echelon-inventory
+git clone https://github.com/arshdeepdandiala/inventory-optimization
+cd inventory-optimization
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-python -m multi_echelon.data       # download M5 (~50 MB) and build the 4-store network
-python -m multi_echelon.analysis   # tables in results/, charts in docs/figures/ (~1 min)
+python -m inventory_optimization.data       # download M5 (~50 MB) and build the 4-store network
+python -m inventory_optimization.analysis   # tables in results/, charts in docs/figures/ (~1 min)
 ```
 
 `pytest` runs the tests on small hand-made data, with no download needed.

@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from multi_echelon import data as data_mod
-from multi_echelon.data import (
+from inventory_optimization import data as data_mod
+from inventory_optimization.data import (
     DemandStats,
     Network,
     demand_stats,

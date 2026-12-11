@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from multi_echelon.analysis import inventory_at_fill
+from inventory_optimization.analysis import inventory_at_fill
 
 
 def test_inventory_at_fill_interpolates_any_column() -> None:

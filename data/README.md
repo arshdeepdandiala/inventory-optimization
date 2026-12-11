@@ -4,7 +4,7 @@ This project uses the public **M5 Forecasting** dataset (Walmart daily unit sale
 May 2016). No employer or customer data is used.
 
 ```bash
-python -m multi_echelon.data
+python -m inventory_optimization.data
 ```
 
 This downloads a public mirror of M5 (about 50 MB) into `data/raw/`, keeps department FOODS_3 at

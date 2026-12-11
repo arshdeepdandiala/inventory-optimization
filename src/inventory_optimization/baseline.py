@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from multi_echelon.data import DemandStats
-from multi_echelon.policy import Policy
+from inventory_optimization.data import DemandStats
+from inventory_optimization.policy import Policy
 
 DC_DAYS = 7
 STORE_DAYS = 3

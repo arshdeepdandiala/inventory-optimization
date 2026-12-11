@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from multi_echelon.policy import Policy, stack_over_time
-from multi_echelon.simulate import inventory_value, simulate
+from inventory_optimization.policy import Policy, stack_over_time
+from inventory_optimization.simulate import inventory_value, simulate
 
 
 def _policy(base_dc, base_store) -> Policy:

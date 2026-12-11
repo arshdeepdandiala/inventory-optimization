@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from multi_echelon.model import gsm_costs, policy_for, solve_gsm
+from inventory_optimization.meio import gsm_costs, policy_for, solve_gsm
 
 
 def test_costs_by_hand(two_store_stats) -> None:
