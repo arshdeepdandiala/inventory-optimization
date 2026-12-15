@@ -1,8 +1,12 @@
 # inventory-optimization
 
+[![CI](https://github.com/arshdeepdandiala/inventory-optimization/actions/workflows/ci.yml/badge.svg)](https://github.com/arshdeepdandiala/inventory-optimization/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 A small, tested Python library for single- and multi-echelon inventory policies. It is fed by the
 [forecasting engine](https://github.com/arshdeepdandiala/demand-forecast-replenishment)'s demand quantiles and
-checked by simulation on a year of held-out Walmart data (M5: one DC, four California stores, 823 food items).
+checked by simulation on a year of held-out Walmart data (M5: one DC, four California stores, 823 food items; the forecasting engine's own headline uses the 819 items with sales before the held-out year).
 
 > **v2 results** ([scorecard](docs/v2-results.md)):
 > - **Service you ask for is service you get.** Policies tuned by simulation land within about a point of 90/95/98%
@@ -28,8 +32,7 @@ iopt.service.fill_rate(dist, S, review)  # expected fill at that level
 A grocery chain's planners set safety stock with rules of thumb: a week of cover at the DC and a few days at each
 store. They promise a service level that the shelf does not deliver, and they cannot say where in the network a dollar
 of stock buys the most availability. v1 answered the "where" for one network. v2 turns it into a library that any
-later project can call: risk-aware sourcing needs safety stock per supplier lead time, and the Streamlit capstone
-needs what-if answers.
+later project can call: [risk-aware sourcing](https://github.com/arshdeepdandiala/supplier-allocation-milp) needs safety stock per supplier lead time.
 
 ## 2. Mathematical formulation
 
@@ -183,7 +186,7 @@ The model's service promise is an approximation (normal demand, bounded by $z$).
 
 #### Scope guard
 
-Out of scope: more than one DC, transshipment between stores, capacity limits, order batching and forecasting, which was repo 2. Demand statistics are plain historical mean and std, so this repo isolates the *placement* question.
+Out of scope: more than one DC, transshipment between stores, capacity limits, order batching and forecasting, which is in [demand-forecast-replenishment](https://github.com/arshdeepdandiala/demand-forecast-replenishment). Demand statistics are plain historical mean and std, so this repo isolates the *placement* question.
 
 ### v1.3 Approach and solver choice
 
@@ -235,7 +238,11 @@ v2 added negative-binomial and gamma demand (M2), replaced history with the engi
 lead-time variability to the library. The v1 list as written:
 
 - **Normal demand bounds.** Slow and lumpy items need a discrete (Poisson or negative binomial) treatment or a minimum shelf quantity. This is the biggest gap between the model and the shelf.
-- **One DC service time for all stores, no transshipment, no capacity.** Per-store service times and capacity would turn enumeration into a small MILP (Pyomo + HiGHS, as in repo 1).
+- **One DC service time for all stores, no transshipment, no capacity.** Per-store service times and capacity would turn enumeration into a small MILP (Pyomo + HiGHS, as in [supplier-allocation-milp](https://github.com/arshdeepdandiala/supplier-allocation-milp)).
 - **Assumed lead times and costs.** The sensitivity shows the conclusion is robust, but real ERP lead-time distributions (not just means) would add a lead-time-variability term to σ.
-- **Historical mean and std, no forecast.** Plugging in repo 2's forecast errors for σ would shrink every buffer further. The two repos together form the full demand → placement pipeline.
-- **Next:** production planning (capacitated lot sizing) is repo 4.
+- **Historical mean and std, no forecast.** Plugging in the forecasting repo's errors for σ would shrink every buffer further. The two repos together form the full demand → placement pipeline.
+- **Next:** production planning is in [capacitated-lot-sizing](https://github.com/arshdeepdandiala/capacitated-lot-sizing).
+
+## Related projects
+
+Sister repos: [demand-forecast-replenishment](https://github.com/arshdeepdandiala/demand-forecast-replenishment), [supplier-allocation-milp](https://github.com/arshdeepdandiala/supplier-allocation-milp), [capacitated-lot-sizing](https://github.com/arshdeepdandiala/capacitated-lot-sizing). Portfolio and case studies: [arshdeepsingh.ca](https://arshdeepsingh.ca).
