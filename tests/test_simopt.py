@@ -3,7 +3,9 @@ import pytest
 
 from inventory_optimization.demand import DemandDist
 from inventory_optimization.simopt import (
+    first_meeting,
     in_model_fill,
+    in_model_fills,
     levels_for,
     sample_daily_demand,
     tune_multipliers,
@@ -44,3 +46,19 @@ def test_in_model_fill_rises_with_the_multiplier() -> None:
     high = in_model_fill(risk, formula, 1.5, 7, 3, 10, weeks=200)
     assert (high > low).all()
     assert (high <= 1).all() and (low > 0.5).all()
+
+
+def test_grid_version_matches_one_call_per_multiplier() -> None:
+    risk = DemandDist.of("normal", [20.0, 60.0, 4.0], [60.0, 200.0, 9.0])
+    formula = risk.mean + 2 * np.sqrt(risk.var)
+    grid = np.array([0.0, 0.5, 1.0, 1.5])
+    one_by_one = np.column_stack(
+        [in_model_fill(risk, formula, m, 7, 3, 10, weeks=120) for m in grid]
+    )
+    for backend in ("numpy", "auto"):
+        table = in_model_fills(risk, formula, 7, 3, 10, grid, weeks=120, backend=backend)
+        np.testing.assert_array_equal(table, one_by_one)
+    picked = first_meeting(one_by_one, 0.95, grid)
+    np.testing.assert_array_equal(
+        picked, tune_multipliers(lambda m: one_by_one[:, list(grid).index(m)], 0.95, grid)
+    )

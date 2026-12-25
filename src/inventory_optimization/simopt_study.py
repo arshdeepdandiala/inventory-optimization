@@ -8,7 +8,7 @@ reviews, and every policy is scored on the last 25.
 Policies compared, per fill target:
 - **formula**: the M2 level, multiplier 1;
 - **in-model simopt**: one multiplier per item, tuned on demand drawn from the item's own
-  forecast distribution (``simopt.in_model_fill``). No history is used;
+  forecast distribution (``simopt.in_model_fills``). No history is used;
 - **backtest simopt**: one multiplier per item, tuned by replaying the item's real sales over
   the tuning half. Items that sold under 20 units there keep their in-model multiplier.
 """
@@ -32,14 +32,15 @@ from inventory_optimization.calibration import (
 )
 from inventory_optimization.data import COST_SHARE, PROCESSED_PATH, read_network
 from inventory_optimization.demand import CONTRACT_URL, DemandDist, horizon_days, read_contract
+from inventory_optimization.fastsim import replay_periodic
 from inventory_optimization.policy import order_up_to_for_fill
 from inventory_optimization.simopt import (
     MULTIPLIERS,
-    in_model_fill,
+    first_meeting,
+    in_model_fills,
     levels_for,
     tune_multipliers,
 )
-from inventory_optimization.simulate import simulate_periodic
 
 TUNE_REVIEWS = 26
 MIN_TUNE_UNITS = 20
@@ -79,7 +80,7 @@ def run(contract: pd.DataFrame, network_path: Path = PROCESSED_PATH) -> pd.DataF
         m = pd.Series(multiplier, index=items) if np.ndim(multiplier) else multiplier
         m_rows = m.reindex(contract["item_id"]).to_numpy() if np.ndim(multiplier) else m
         s = levels_for(rows_dist.mean, formula, m_rows)
-        return simulate_periodic(demand, level_matrix(contract, s, items, origins), REVIEW, LEAD)
+        return replay_periodic(demand, level_matrix(contract, s, items, origins), REVIEW, LEAD)
 
     def fill(res, rows, days) -> np.ndarray:
         sold = res.sold[rows, days].sum(axis=-1)
@@ -89,9 +90,7 @@ def run(contract: pd.DataFrame, network_path: Path = PROCESSED_PATH) -> pd.DataF
     out = []
     for target in TARGETS:
         rep_formula = order_up_to_for_fill(rep, rep.mean * REVIEW / h, target)
-        m_model = tune_multipliers(
-            lambda m, f=rep_formula: in_model_fill(rep, f, m, REVIEW, LEAD, h), target
-        )
+        m_model = first_meeting(in_model_fills(rep, rep_formula, REVIEW, LEAD, h), target)
         tuned = {m: fill(simulate(target, m), slice(None), tune_days) for m in MULTIPLIERS}
         m_back = tune_multipliers(lambda m, t=tuned: t[m], target)
         m_back = np.where(tune_units >= MIN_TUNE_UNITS, m_back, m_model)
