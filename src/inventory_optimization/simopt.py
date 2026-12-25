@@ -86,3 +86,43 @@ def in_model_fill(
     sold = res.sold[:, start:].sum(axis=1)
     total = sold + res.lost[:, start:].sum(axis=1)
     return np.where(total > 0, sold / np.where(total > 0, total, 1), 1.0)
+
+
+def in_model_fills(
+    risk: DemandDist,
+    formula: np.ndarray,
+    review: int,
+    lead: int,
+    horizon: int,
+    grid=MULTIPLIERS,
+    weeks: int = 300,
+    warmup_weeks: int = 2,
+    seed: int = 0,
+    backend: str = "auto",
+) -> np.ndarray:
+    """``in_model_fill`` for every multiplier in ``grid`` at once: fill per (row, multiplier).
+
+    Same demand draws and the same answers as calling ``in_model_fill`` once per multiplier, but
+    the whole grid goes to ``fastsim`` in one call, so the C++ core (when installed) simulates
+    every multiplier of an item side by side on all cores.
+    """
+    from inventory_optimization import fastsim
+
+    rng = np.random.default_rng(seed)
+    demand = np.pad(sample_daily_demand(risk, horizon, weeks * review, rng), ((0, 0), (1, 0)))
+    levels = np.column_stack([levels_for(risk.mean, formula, m) for m in grid])
+    stats = fastsim.evaluate(
+        demand,
+        levels - 1.0,
+        levels,
+        review,
+        lead,
+        warmup=warmup_weeks * review + 1,
+        backend=backend,
+    )
+    return stats.fill
+
+
+def first_meeting(fills: np.ndarray, target: float, grid=MULTIPLIERS) -> np.ndarray:
+    """``tune_multipliers`` on a precomputed (rows, len(grid)) fill table."""
+    return tune_multipliers(lambda m: fills[:, list(grid).index(m)], target, grid)

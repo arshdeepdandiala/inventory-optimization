@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inventory-optimization"
-version = "2.0.0"
+version = "2.1.0"
 description = "Single- and multi-echelon inventory policies fed by forecast quantiles, checked by simulation."
 readme = "README.md"
 license = { text = "MIT" }
@@ -39,6 +39,12 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# s and S are the books' names for the reorder point and order-up-to level (IOMS ch. 8).
+"src/inventory_optimization/fastsim.py" = ["N803", "N806", "N815"]
+"tests/test_fastsim*.py" = ["N806"]
+"benchmarks/*.py" = ["N806"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

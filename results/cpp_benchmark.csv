@@ -1,0 +1,14 @@
+workload,engine,seconds,ns_per_policy_day,machine,items,days
+replay: 1 policy/item,numpy simulate_periodic,0.1552,89.8,"x86_64 Linux, 4 cores",823,2100
+replay: 1 policy/item,numpy fastsim (totals),0.0259,15.0,"x86_64 Linux, 4 cores",823,2100
+replay: 1 policy/item,cpp 1 thread,0.0174,10.05,"x86_64 Linux, 4 cores",823,2100
+replay: 1 policy/item,cpp 4 threads,0.0135,7.84,"x86_64 Linux, 4 cores",823,2100
+grid: 328 policies/item,numpy fastsim,4.3386,7.65,"x86_64 Linux, 4 cores",823,2100
+grid: 328 policies/item,cpp 1 thread,0.4567,0.81,"x86_64 Linux, 4 cores",823,2100
+grid: 328 policies/item,cpp 4 threads,0.1563,0.28,"x86_64 Linux, 4 cores",823,2100
+grid: 328 policies/item,cpp 2 threads,0.234,0.41,"x86_64 Linux, 4 cores",823,2100
+"cost search, sampling included",numpy fastsim,3.9493,6.97,"x86_64 Linux, 4 cores",823,2100
+"cost search, sampling included",cpp 4 threads,0.1476,0.26,"x86_64 Linux, 4 cores",823,2100
+fill search (bisection),numpy fastsim,0.1528,9.25,"x86_64 Linux, 4 cores",823,2100
+fill search (bisection),cpp 1 thread,0.0362,2.19,"x86_64 Linux, 4 cores",823,2100
+fill search (bisection),cpp 4 threads,0.0135,0.82,"x86_64 Linux, 4 cores",823,2100
