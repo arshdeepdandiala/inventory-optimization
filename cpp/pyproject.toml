@@ -1,0 +1,17 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "inventory-optimization-core"
+version = "0.1.0"
+description = "Optional C++20 Monte Carlo core for inventory-optimization (multithreaded simulation and policy search)."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Arshdeep Singh" }]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26"]
+
+[tool.scikit-build]
+minimum-version = "0.10"
+cmake.build-type = "Release"
