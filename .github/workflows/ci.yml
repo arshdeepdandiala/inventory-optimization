@@ -5,8 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    # Plain install, no C++ core: the NumPy engine must carry everything (the parity tests skip).
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -25,3 +29,61 @@ jobs:
           ruff format --check .
       - name: Test
         run: pytest
+
+  core-python:
+    # The C++ core installed with pip, on Linux (GCC) and macOS (Apple clang, arm64), checked
+    # against the NumPy engine, then a quick benchmark that also asserts the engines agree.
+    name: core / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install with the C++ core
+        run: pip install -e ".[dev]" ./cpp
+      - name: Test (parity tests included)
+        run: |
+          python -c "import inventory_optimization.fastsim as f; assert f.resolve_backend() == 'cpp'"
+          pytest -rs
+      - name: Benchmark smoke test
+        run: python benchmarks/bench_fastsim.py --quick
+
+  core-cpp:
+    # GoogleTest suite with sanitizers: memory errors and undefined behaviour (ASan + UBSan) with
+    # both compilers, and data races in the thread pool (TSan).
+    name: core / ${{ matrix.compiler }} ${{ matrix.sanitizer }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: g++, sanitizer: asan, flags: "-DIOPT_SANITIZE=ON" }
+          - { compiler: clang++, sanitizer: asan, flags: "-DIOPT_SANITIZE=ON" }
+          - { compiler: g++, sanitizer: tsan, flags: "-DIOPT_TSAN=ON" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Lower address-space randomisation (TSan and older ASan fail with the 24.04 default)
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure
+        run: >
+          cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DIOPT_WERROR=ON ${{ matrix.flags }}
+      - name: Build
+        run: cmake --build cpp/build
+      - name: Test
+        run: ctest --test-dir cpp/build --output-on-failure
+
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: clang-format
+        run: clang-format --dry-run --Werror cpp/include/iopt/*.hpp cpp/src/*.cpp cpp/tests/*.cpp cpp/bench/*.cpp
