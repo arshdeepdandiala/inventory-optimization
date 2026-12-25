@@ -6,4 +6,4 @@ Import as ``import inventory_optimization as iopt``.
 from inventory_optimization import demand, fastsim, meio, newsvendor, policy, service, simulate
 
 __all__ = ["demand", "fastsim", "meio", "newsvendor", "policy", "service", "simulate"]
-__version__ = "2.0.0"
+__version__ = "2.1.0"

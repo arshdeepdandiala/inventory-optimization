@@ -3,6 +3,7 @@
 [![CI](https://github.com/arshdeepdandiala/inventory-optimization/actions/workflows/ci.yml/badge.svg)](https://github.com/arshdeepdandiala/inventory-optimization/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)
 
 A small, tested Python library for single- and multi-echelon inventory policies. It is fed by the
 [forecasting engine](https://github.com/arshdeepdandiala/demand-forecast-replenishment)'s demand quantiles and
@@ -16,6 +17,10 @@ checked by simulation on a year of held-out Walmart data (M5: one DC, four Calif
 > - **Against v1's guaranteed-service model:** 14% less inventory at 95% fill, but 5% more holding cost, because
 >   the buffer moves to the stores. Across 7 cost and lead-time scenarios, v2 always holds less stock (6–22%). Whether
 >   that stock is cheaper to hold depends on where it sits (−20% to +35%).
+
+> **v2.1: optional C++20 simulation core** ([design and benchmarks](docs/cpp-core.md)). It searches 328 (s, S)
+> policies per item for 823 items over 300 weeks in 0.16 s, against 4.3 s for vectorised NumPy (**9.5×** on one
+> thread, **28×** on 4). Both engines give identical answers, and a plain `pip install` without a compiler still works.
 
 ```python
 import inventory_optimization as iopt
@@ -56,11 +61,18 @@ with daily review. $\alpha_0$ and $\beta_k$ are **two separate levers**. v1 tied
 **Simulation optimisation** (`simopt`, IOMS ch. 13). Each item gets one safety-stock multiplier, $S = \mu + m (S_\text{formula} - \mu)$,
 tuned on simulated demand to the smallest m that meets the target.
 
+**Policy search by simulation** (`fastsim`, v2.1, IOMS ch. 8 and 13). For each item, pick $(s, S)$ from a grid
+$S = \lceil \mu_{R+L} + z\,\sigma_{R+L} \rceil$, $s = S - 1 - \mathrm{round}(g\,\mu_R)$ that minimises simulated cost per day,
+$h\,\bar I + b\,\text{lost} + K\,\text{orders}$, subject to an optional fill floor. Every candidate sees the same demand path.
+
 ## 3. Approach
 
 - **Enumeration, not a MILP.** There are at most $T_0 + 1$ choices per item, so enumeration is exact and vectorised over about 42,000 item-weeks.
 - **Simulation as the referee.** The repo has a day-by-day lost-sales simulator for one site (`simulate_periodic`) and for the network (`simulate`, with DC rationing). Every claim is made at equal *simulated* fill.
 - **Two demand views.** Recorded sales, and sales with short stock-outs filled (`views`, which reuses the engine's detector). Conclusions held in both.
+- **A C++ core for the hot loop.** Simulation-based search is the bottleneck, so `fastsim` runs it in an
+  optional C++20 core (pybind11, `std::thread`, 16 policies side by side per item). NumPy is the reference engine,
+  and CI checks that the two agree exactly ([cpp-core](docs/cpp-core.md)).
 - **Honest ablations.** Fixes that did not work stay in the repo, with their numbers ([network](docs/meio-v2.md)).
 
 ## 4. Results
@@ -71,6 +83,7 @@ tuned on simulated demand to the smallest m that meets the target.
 | M3 network | A separate DC service level is the lever. 14–15% less stock than v1 at 95–96% fill, but 2–5% more holding cost. | [network](docs/meio-v2.md) |
 | M4 simopt | Backtest tuning gives +1.2 / −0.5 / −1.0 points at 90/95/98% on unseen weeks, at about 5% more stock than the formula. | [simopt](docs/simopt.md) |
 | M5 scorecard | Calibration mostly met (slow movers miss by 1.5–2.6). Clear win vs the rule. Mixed vs v1. | [v2 results](docs/v2-results.md) |
+| v2.1 C++ core | Policy search 9.5× faster on one thread and 28× on 4, with identical results. The M4 study runs in 5.7 s instead of 28.9 s; most of that gain came from a NumPy fix found by profiling. | [cpp-core](docs/cpp-core.md) |
 
 ![v2 frontier vs v1 and today's rule](docs/figures/meio_v2_frontier.png)
 
@@ -91,6 +104,7 @@ The v2 frontier against v1 at 95% fill (`results/meio_v2_sensitivity.csv`):
 - **Slow movers** (< 0.5 units/day) still miss fill targets by 1.5–2.6 points. Next step: pool them by demand class before tuning.
 - **Network simulation optimisation is not done yet.** Store targets do not set store fill in the network, so the two levers should be tuned by simulation, as M4 did for one site.
 - **Lead-time variability** is in the library (IOMS ch. 6) but not simulated. The simulators use fixed lead times.
+- **The C++ core covers one site.** The two-echelon simulator with DC rationing is still NumPy, and it is the next candidate.
 - **Out of scope by design:** more than one DC, transshipment, capacity, MOQs, joint replenishment and stochastic-service models.
 
 ## 7. How to run
@@ -103,11 +117,13 @@ pip install -e ".[dev,engine]"                       # engine: the second demand
 python -m inventory_optimization.data                # download M5 (~50 MB), build the 4-store network
 python -m inventory_optimization.calibration         # M2, ~4 min
 python -m inventory_optimization.network_study       # M3, ~25 min (--sensitivity: ~4 min)
-python -m inventory_optimization.simopt_study        # M4, ~30 s
+python -m inventory_optimization.simopt_study        # M4, ~6 s (~30 s before v2.1)
 python -m inventory_optimization.analysis            # v1 study, ~1 min
+pip install ./cpp                                    # optional C++ core (needs a C++20 compiler)
+python benchmarks/bench_fastsim.py                   # C++ vs NumPy timings, ~1 min
 ```
 
-`pytest` runs 57 tests on small hand-made data, with no download needed.
+`pytest` runs 76 tests on small hand-made data, with no download needed. Without the C++ core, the 9 parity tests skip.
 
 ## Appendix: the v1 study (v1.0.0)
 
